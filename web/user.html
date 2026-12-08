@@ -1,0 +1,139 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Панель пользователя</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h1>Панель пользователя</h1>
+            <a href="index.html" onclick="localStorage.removeItem('userRole')" style="color: red; text-decoration: none;">Выйти</a>
+        </div>
+
+        <div class="panel">
+            <h3>Поиск и сортировка</h3>
+            <input type="text" id="searchInput" placeholder="Поиск по названию или ФИО..." oninput="renderTable()" style="width: 45%;">
+            <button onclick="sortTable('name')">Сорт. А-Я</button>
+            <button onclick="sortTable('price')">Сорт. по цене</button>
+            <button onclick="sortTable('quantity')">Сорт. по кол-ву</button>
+            <button onclick="resetTable()" style="background-color: #6c757d;">Сброс</button>
+        </div>
+
+        <div class="panel" style="text-align: center;">
+            <a href="task.html" style="text-decoration: none; background: #28a745; color: white; padding: 10px 20px; border-radius: 4px; font-weight: bold;">Перейти к выполнению индивидуального задания</a>
+        </div>
+
+        <h3>Список товаров</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Наименование</th>
+                    <th>Кол-во</th>
+                    <th>Цена</th>
+                    <th>Дата</th>
+                    <th>Месяцев на складе</th>
+                    <th>Зарегистрировал</th>
+                </tr>
+            </thead>
+            <tbody id="productsBody">
+            </tbody>
+        </table>
+        <div id="noResults" style="display: none; color: #dc3545; font-weight: bold; margin-top: 15px; text-align: center;">
+            По вашему запросу ничего не найдено.
+        </div>
+    </div>
+
+    <script>
+        if (localStorage.getItem('userRole') === null) {
+        window.location.href = 'index.html';
+        }
+        function escapeHtml(str) {
+        return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+}
+        let allProducts = [];
+        let currentSort = null;
+
+        function getMonthsBetween(dateStr) {
+        if (!dateStr) return 0;
+        const parts = dateStr.split('.');
+        if (parts.length !== 3) return 0;
+        const arrDate = new Date(parts[2], parts[1] - 1, parts[0]);
+        const now = new Date();
+
+        let months = (now.getFullYear() - arrDate.getFullYear()) * 12 + (now.getMonth() - arrDate.getMonth());
+        if (now.getDate() < arrDate.getDate()) months--;
+        return months;
+        }
+
+        function loadProducts() {
+        fetch('/api/products')
+        .then(res => res.json())
+        .then(data => {
+        allProducts = data;
+        renderTable();
+        });
+        }
+
+        function renderTable() {
+        const tbody = document.getElementById('productsBody');
+        const noResults = document.getElementById('noResults');
+        tbody.innerHTML = '';
+
+        let displayData = [...allProducts];
+        const query = document.getElementById('searchInput').value.toLowerCase().trim();
+
+        if (query) {
+        displayData = displayData.filter(p =>
+        p.name.toLowerCase().includes(query) ||
+        p.registered.toLowerCase().includes(query)
+        );
+        }
+
+        if (currentSort === 'name') {
+        displayData.sort((a, b) => a.name.localeCompare(b.name));
+        } else if (currentSort === 'price') {
+        displayData.sort((a, b) => a.price - b.price);
+        } else if (currentSort === 'quantity') {
+        displayData.sort((a, b) => b.quantity - a.quantity);
+        }
+
+        if (displayData.length === 0) {
+        noResults.style.display = 'block';
+        return;
+        }
+        noResults.style.display = 'none';
+
+        displayData.forEach(p => {
+        const months = getMonthsBetween(p.date);
+        tbody.innerHTML += `<tr>
+        <td>${escapeHtml(p.name)}</td>
+        <td>${p.quantity}</td>
+        <td>${p.price}</td>
+        <td>${p.date}</td>
+        <td>${months}</td>
+        <td>${escapeHtml(p.registered)}</td>
+        </tr>`;
+        });
+        }
+
+        function sortTable(field) {
+        currentSort = field;
+        renderTable();
+        }
+
+        function resetTable() {
+        document.getElementById('searchInput').value = '';
+        currentSort = null;
+        renderTable();
+        }
+
+        loadProducts();
+    </script>
+</body>
+</html>
